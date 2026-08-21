@@ -1,396 +1,709 @@
 <!DOCTYPE html>
-<html lang="zh-TW">
+<html lang="zh-Hant">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>校內實驗室預約系統</title>
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script src='https://cdn.jsdelivr.net/npm/fullcalendar@6.1.10/index.global.min.js'></script>
-  <style>
-    /* 全局覆蓋 FullCalendar 樣式：解決文字看不到與空間擠壓問題 */
-    .fc-daygrid-event-harness {
-      margin-bottom: 3px !important;
-    }
-    
-    /* 強制事件顯示為高對比度色塊 */
-    .fc-event {
-      border: none !important;
-      border-radius: 4px !important;
-      padding: 2px 4px !important;
-      cursor: pointer;
-    }
-
-    /* 允許文字自動換行與斷字 */
-    .fc-event-main {
-      white-space: normal !important;
-      word-break: break-word !important;
-      color: #ffffff !important;
-      font-weight: 600 !important;
-      font-size: 0.825rem !important;
-      line-height: 1.3 !important;
-      padding: 2px !important;
-    }
-
-    /* 徹底關閉圓點與預設 12am 時間標籤 */
-    .fc-daygrid-event-dot,
-    .fc-event-time {
-      display: none !important;
-    }
-
-    /* 增加日曆格子基礎高度 */
-    .fc-daygrid-day-frame {
-      min-height: 100px !important;
-    }
-  </style>
-</head>
-<body class="bg-slate-50 font-sans min-h-screen text-slate-800 flex flex-col">
-
-  <!-- 頂部導覽列 -->
-  <header class="bg-indigo-700 text-white shadow-md">
-    <div class="max-w-7xl mx-auto px-4 py-4 flex justify-between items-center">
-      <h1 class="text-xl font-bold tracking-wide flex items-center gap-2">
-        🧪 校內實驗室預約系統
-      </h1>
-      <div class="flex items-center gap-3">
-        <div class="bg-indigo-800 p-1 rounded-xl flex gap-1">
-          <button id="tab-ryan" onclick="switchAdmin('Ryan')" class="px-4 py-2 rounded-lg font-medium transition bg-white text-indigo-700 shadow">Ryan 管理實驗室</button>
-          <button id="tab-wilson" onclick="switchAdmin('Wilson')" class="px-4 py-2 rounded-lg font-medium transition text-white hover:bg-indigo-600">Wilson 管理實驗室</button>
-        </div>
-        <button onclick="openAdminModal()" class="bg-amber-500 hover:bg-amber-600 text-white px-4 py-2 rounded-lg font-medium shadow transition flex items-center gap-1">
-          🔐 <span id="btn-admin-name">Ryan</span> 管理員登入審核
-        </button>
-      </div>
-    </div>
-  </header>
-
-  <!-- 主要內容區 -->
-  <main class="max-w-7xl mx-auto px-4 py-6 w-full flex-grow grid grid-cols-1 lg:grid-cols-4 gap-6">
-    
-    <!-- 左側：申請預約表單 -->
-    <div class="lg:col-span-1">
-      <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200 sticky top-6">
-        <h2 class="text-base font-bold mb-3 text-slate-700 flex items-center gap-2 border-b pb-2">
-          📝 提交預約申請 (<span id="current-admin-label" class="text-indigo-600">Ryan</span>)
-        </h2>
-        <form id="booking-form" onsubmit="submitBooking(event)" class="space-y-3 text-sm">
-          <div>
-            <label class="block font-semibold mb-1 text-slate-600">教師姓名</label>
-            <input type="text" id="teacherName" placeholder="請輸入姓名" required class="w-full px-3 py-1.5 border rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none">
-          </div>
-          <div>
-            <label class="block font-semibold mb-1 text-slate-600">班別</label>
-            <input type="text" id="className" placeholder="例如：3A" required class="w-full px-3 py-1.5 border rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none">
-          </div>
-          <div>
-            <label class="block font-semibold mb-1 text-slate-600">預約日期</label>
-            <input type="date" id="date" required class="w-full px-3 py-1.5 border rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none">
-          </div>
-          <div>
-            <label class="block font-semibold mb-1 text-slate-600">時段 / 節數</label>
-            <input type="text" id="timeSlot" placeholder="例如：第3-4節" required class="w-full px-3 py-1.5 border rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none">
-          </div>
-          <div>
-            <label class="block font-semibold mb-1 text-slate-600">實驗題目</label>
-            <textarea id="topic" rows="3" placeholder="請填寫實驗項目與名稱" required class="w-full px-3 py-1.5 border rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none"></textarea>
-          </div>
-          <button type="submit" class="w-full bg-indigo-600 text-white font-semibold py-2 rounded-lg hover:bg-indigo-700 transition shadow-sm">
-            送出預約申請
-          </button>
-        </form>
-      </div>
-    </div>
-
-    <!-- 右側：可視化行事曆 -->
-    <div class="lg:col-span-3 bg-white p-6 rounded-xl shadow-sm border border-slate-200 flex flex-col justify-between">
-      <div>
-        <div class="flex items-center justify-between mb-4 border-b pb-3">
-          <h2 class="text-lg font-bold text-slate-700 flex items-center gap-2">
-            📅 預約日程表 (<span id="calendar-admin-label">Ryan</span>)
-          </h2>
-          <div class="flex gap-4 text-xs font-medium">
-            <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-amber-500 inline-block shadow-sm"></span> 待審核 (Pending)</span>
-            <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-emerald-600 inline-block shadow-sm"></span> 已確認 (Approved)</span>
-          </div>
-        </div>
-        <div id="calendar" class="min-h-[650px]"></div>
-      </div>
-    </div>
-
-  </main>
-
-  <!-- 管理員密碼與審核/刪除 Modal -->
-  <div id="admin-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm hidden flex items-center justify-center p-4 z-50">
-    <div class="bg-white rounded-2xl shadow-xl border border-slate-100 w-full max-w-xl overflow-hidden flex flex-col max-h-[85vh]">
-      
-      <div class="bg-slate-800 text-white px-6 py-4 flex justify-between items-center">
-        <h3 class="font-bold text-lg flex items-center gap-2">
-          🔐 <span id="modal-admin-label">Ryan</span> 管理員後台
-        </h3>
-        <button onclick="closeAdminModal()" class="text-slate-400 hover:text-white text-xl leading-none">&times;</button>
-      </div>
-
-      <div class="p-6 space-y-4 overflow-y-auto flex-grow">
-        <!-- 密碼輸入驗證區 -->
-        <div id="auth-section" class="space-y-3">
-          <p class="text-sm text-slate-600">請輸入 <strong id="modal-pass-admin-name" class="text-indigo-600">Ryan</strong> 的專用管理員密碼：</p>
-          <div class="flex gap-2">
-            <input type="password" id="admin-pass" placeholder="輸入專屬密碼" class="px-3 py-2 border rounded-lg text-sm w-full focus:ring-2 focus:ring-slate-500 outline-none">
-            <button onclick="verifyAndLoadList()" class="bg-slate-800 text-white text-sm px-4 py-2 rounded-lg hover:bg-slate-700 transition font-medium whitespace-nowrap">
-              驗證登入
-            </button>
-          </div>
-        </div>
-
-        <!-- 預約管理區 (驗證成功後顯示) -->
-        <div id="management-section" class="hidden space-y-4 pt-2 border-t border-slate-100">
-          
-          <!-- 分頁：待審核 vs 完整清單（指定刪除單筆） -->
-          <div class="flex border-b text-sm font-semibold">
-            <button id="tab-btn-pending" onclick="switchManageTab('pending')" class="py-2 px-4 text-indigo-600 border-b-2 border-indigo-600">待審核申請</button>
-            <button id="tab-btn-all" onclick="switchManageTab('all')" class="py-2 px-4 text-slate-500 hover:text-slate-700">完整清單（刪除預約）</button>
-          </div>
-
-          <div id="manage-list-container" class="space-y-3 max-h-[350px] overflow-y-auto pr-1"></div>
-        </div>
-      </div>
-
-      <div class="bg-slate-50 px-6 py-3 border-t flex justify-end">
-        <button onclick="closeAdminModal()" class="px-4 py-2 bg-slate-200 text-slate-700 text-sm font-medium rounded-lg hover:bg-slate-300 transition">
-          關閉
-        </button>
-      </div>
-
-    </div>
-  </div>
-
-  <script>
-    // ⚠️ 請替換為你的 Google Apps Script Web App URL
-    const API_URL = "YOUR_GOOGLE_APPS_SCRIPT_WEB_APP_URL";
-
-    let currentAdmin = "Ryan";
-    let calendar;
-    let rawBookings = [];
-    let authenticatedPassword = "";
-    let activeManageTab = "pending";
-
-    document.addEventListener('DOMContentLoaded', function() {
-      const calendarEl = document.getElementById('calendar');
-      calendar = new FullCalendar.Calendar(calendarEl, {
-        initialView: 'dayGridMonth',
-        locale: 'zh-tw',
-        height: 'auto',
-        displayEventTime: false,
-        eventDisplay: 'block', // 設定所有事件為區塊展示模式，不使用點狀樣式
-        headerToolbar: {
-          left: 'prev,next today',
-          center: 'title',
-          right: 'dayGridMonth,timeGridWeek'
-        },
-        events: []
-      });
-      calendar.render();
-      fetchBookings();
-    });
-
-    function switchAdmin(admin) {
-      currentAdmin = admin;
-      document.getElementById('current-admin-label').innerText = admin;
-      document.getElementById('calendar-admin-label').innerText = admin;
-      document.getElementById('modal-admin-label').innerText = admin;
-      document.getElementById('btn-admin-name').innerText = admin;
-      document.getElementById('modal-pass-admin-name').innerText = admin;
-      
-      const tabRyan = document.getElementById('tab-ryan');
-      const tabWilson = document.getElementById('tab-wilson');
-      
-      if (admin === 'Ryan') {
-        tabRyan.className = "px-4 py-2 rounded-lg font-medium transition bg-white text-indigo-700 shadow";
-        tabWilson.className = "px-4 py-2 rounded-lg font-medium transition text-white hover:bg-indigo-600";
-      } else {
-        tabWilson.className = "px-4 py-2 rounded-lg font-medium transition bg-white text-indigo-700 shadow";
-        tabRyan.className = "px-4 py-2 rounded-lg font-medium transition text-white hover:bg-indigo-600";
-      }
-
-      authenticatedPassword = "";
-      document.getElementById('management-section').classList.add('hidden');
-      document.getElementById('admin-pass').value = "";
-
-      fetchBookings();
-    }
-
-    async function fetchBookings() {
-      try {
-        const res = await fetch(`${API_URL}?action=read&admin=${currentAdmin}`);
-        rawBookings = await res.json();
-        
-        // 渲染至日曆：顯示 [時段] 姓名 (班別)
-        const events = rawBookings
-          .filter(b => b.Status !== 'rejected')
-          .map(b => ({
-            title: `[${b.TimeSlot}] ${b.TeacherName} (${b.ClassName})`,
-            start: b.Date,
-            allDay: true,
-            backgroundColor: b.Status === 'approved' ? '#059669' : '#d97706',
-            borderColor: b.Status === 'approved' ? '#047857' : '#b45309',
-          }));
-
-        calendar.removeAllEvents();
-        calendar.addEventSource(events);
-      } catch (err) {
-        console.error("載入失敗：", err);
-      }
-    }
-
-    async function submitBooking(e) {
-      e.preventDefault();
-      const data = {
-        action: 'create',
-        admin: currentAdmin,
-        teacherName: document.getElementById('teacherName').value,
-        className: document.getElementById('className').value,
-        date: document.getElementById('date').value,
-        timeSlot: document.getElementById('timeSlot').value,
-        topic: document.getElementById('topic').value
-      };
-
-      const res = await fetch(API_URL, {
-        method: 'POST',
-        body: JSON.stringify(data)
-      });
-      const result = await res.json();
-      alert(result.message);
-      document.getElementById('booking-form').reset();
-      fetchBookings();
-    }
-
-    function openAdminModal() {
-      document.getElementById('admin-modal').classList.remove('hidden');
-    }
-
-    function closeAdminModal() {
-      document.getElementById('admin-modal').classList.add('hidden');
-    }
-
-    function verifyAndLoadList() {
-      const pass = document.getElementById('admin-pass').value;
-      if (!pass) return alert("請輸入密碼");
-
-      authenticatedPassword = pass;
-      document.getElementById('management-section').classList.remove('hidden');
-      renderManageList();
-    }
-
-    function switchManageTab(tab) {
-      activeManageTab = tab;
-      const btnPending = document.getElementById('tab-btn-pending');
-      const btnAll = document.getElementById('tab-btn-all');
-
-      if (tab === 'pending') {
-        btnPending.className = "py-2 px-4 text-indigo-600 border-b-2 border-indigo-600 font-semibold";
-        btnAll.className = "py-2 px-4 text-slate-500 hover:text-slate-700 font-semibold";
-      } else {
-        btnAll.className = "py-2 px-4 text-indigo-600 border-b-2 border-indigo-600 font-semibold";
-        btnPending.className = "py-2 px-4 text-slate-500 hover:text-slate-700 font-semibold";
-      }
-      renderManageList();
-    }
-
-    function renderManageList() {
-      const container = document.getElementById('manage-list-container');
-      container.innerHTML = "";
-
-      let displayData = [];
-      if (activeManageTab === 'pending') {
-        displayData = rawBookings.filter(b => b.Status === 'pending');
-      } else {
-        displayData = rawBookings;
-      }
-
-      if (displayData.length === 0) {
-        container.innerHTML = `<div class="text-sm text-slate-500 py-4 text-center">沒有符合條件的預約紀錄。</div>`;
-        return;
-      }
-
-      displayData.forEach(item => {
-        const div = document.createElement('div');
-        div.className = "p-3 bg-slate-50 rounded-xl border border-slate-200 text-sm space-y-1.5 shadow-sm";
-        
-        let statusBadge = item.Status === 'approved' 
-          ? `<span class="text-xs bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full font-medium">已確認</span>`
-          : (item.Status === 'pending' 
-            ? `<span class="text-xs bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full font-medium">待審核</span>`
-            : `<span class="text-xs bg-rose-100 text-rose-800 px-2 py-0.5 rounded-full font-medium">已退回</span>`);
-
-        let actionsHtml = "";
-        if (activeManageTab === 'pending') {
-          actionsHtml = `
-            <button onclick="reviewBooking('${item.ID}', 'approve')" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold py-1.5 rounded-lg transition">核准</button>
-            <button onclick="reviewBooking('${item.ID}', 'reject')" class="w-full bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold py-1.5 rounded-lg transition">退回</button>
-            <button onclick="deleteBooking('${item.ID}')" class="bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold px-3 py-1.5 rounded-lg transition">刪除</button>
-          `;
-        } else {
-          actionsHtml = `
-            <button onclick="deleteBooking('${item.ID}')" class="w-full bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold py-1.5 rounded-lg transition flex justify-center items-center gap-1">🗑️ 刪除此預約紀錄</button>
-          `;
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>虛擬科學實驗室 - 本生燈加熱水實驗</title>
+    <style>
+        :root {
+            --primary-color: #2c3e50;
+            --accent-color: #3498db;
+            --bg-color: #f4f7f6;
+            --panel-bg: #ffffff;
+            --border-color: #e0e0e0;
+            --success-color: #2ecc71;
+            --warning-color: #e67e22;
         }
 
-        div.innerHTML = `
-          <div class="flex justify-between items-center font-bold text-slate-700">
-            <span>${item.TeacherName} 老師 (${item.ClassName})</span>
-            ${statusBadge}
-          </div>
-          <div class="text-xs text-slate-600">📅 <strong>日期：</strong>${item.Date} | ⏰ <strong>時段：</strong>${item.TimeSlot}</div>
-          <div class="text-xs text-slate-600">🧪 <strong>題目：</strong>${item.Topic}</div>
-          <div class="flex gap-2 pt-2 border-t border-slate-200/60 mt-1">
-            ${actionsHtml}
-          </div>
-        `;
-        container.appendChild(div);
-      });
-    }
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'PingFang TC', 'Microsoft JhengHei', sans-serif;
+            user-select: none;
+        }
 
-    async function reviewBooking(id, action) {
-      if (!authenticatedPassword) return alert("請先完成密碼驗證！");
+        body {
+            background-color: var(--bg-color);
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
 
-      const res = await fetch(API_URL, {
-        method: 'POST',
-        body: JSON.stringify({
-          action: action,
-          admin: currentAdmin,
-          id: id,
-          password: authenticatedPassword
-        })
-      });
-      const result = await res.json();
-      alert(result.message);
-      
-      if (result.status === 'success') {
-        await fetchBookings();
-        renderManageList();
-      }
-    }
+        /* 標題欄 */
+        header {
+            background-color: var(--primary-color);
+            color: white;
+            padding: 12px 24px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+        }
 
-    async function deleteBooking(id) {
-      if (!authenticatedPassword) return alert("請先完成密碼驗證！");
-      if (!confirm("確定要刪除這筆預約紀錄嗎？")) return;
+        header h1 {
+            font-size: 1.2rem;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
 
-      const res = await fetch(API_URL, {
-        method: 'POST',
-        body: JSON.stringify({
-          action: 'delete',
-          admin: currentAdmin,
-          id: id,
-          password: authenticatedPassword
-        })
-      });
-      const result = await res.json();
-      alert(result.message);
-      
-      if (result.status === 'success') {
-        await fetchBookings();
-        renderManageList();
-      }
-    }
-  </script>
+        /* 主容器 */
+        .container {
+            display: flex;
+            flex: 1;
+            height: calc(100vh - 55px);
+        }
+
+        /* 左側工具箱 */
+        .toolbox {
+            width: 220px;
+            background: var(--panel-bg);
+            border-right: 1px solid var(--border-color);
+            padding: 15px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            box-shadow: 2px 0 5px rgba(0,0,0,0.02);
+            z-index: 10;
+        }
+
+        .toolbox h2 {
+            font-size: 1rem;
+            color: var(--primary-color);
+            border-bottom: 2px solid var(--accent-color);
+            padding-bottom: 5px;
+        }
+
+        .tool-item {
+            background: #f8f9fa;
+            border: 2px dashed #bdc3c7;
+            border-radius: 8px;
+            padding: 10px;
+            text-align: center;
+            cursor: grab;
+            transition: all 0.2s;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .tool-item:hover {
+            border-color: var(--accent-color);
+            background: #ebf5fb;
+            transform: translateY(-2px);
+        }
+
+        .tool-item.disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+            border-style: solid;
+            background: #e9ecef;
+        }
+
+        .tool-icon {
+            width: 50px;
+            height: 50px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .tool-name {
+            font-size: 0.85rem;
+            font-weight: bold;
+            color: #333;
+        }
+
+        /* 中間實驗操作區 */
+        .lab-stage {
+            flex: 1;
+            position: relative;
+            background: radial-gradient(circle at center, #ffffff 0%, #e9ecef 100%);
+            display: flex;
+            flex-direction: column;
+            justify-content: flex-end;
+            align-items: center;
+            padding-bottom: 80px;
+            overflow: hidden;
+        }
+
+        /* 實驗桌面 */
+        .lab-table {
+            position: absolute;
+            bottom: 0;
+            width: 100%;
+            height: 80px;
+            background: #8d6e63;
+            border-top: 8px solid #6d4c41;
+            box-shadow: 0 -4px 10px rgba(0,0,0,0.1);
+        }
+
+        /* 放置區定位容器 (舞台中央) */
+        .setup-container {
+            position: relative;
+            width: 300px;
+            height: 400px;
+            margin-bottom: 0px;
+            z-index: 2;
+        }
+
+        /* 道具放置區域 (Slots) */
+        .slot {
+            position: absolute;
+            transition: all 0.3s ease;
+        }
+
+        /* 右側步驟引導區 */
+        .guide-panel {
+            width: 320px;
+            background: var(--panel-bg);
+            border-left: 1px solid var(--border-color);
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            box-shadow: -2px 0 5px rgba(0,0,0,0.02);
+            overflow-y: auto;
+        }
+
+        .guide-panel h2 {
+            font-size: 1.1rem;
+            color: var(--primary-color);
+        }
+
+        .step-card {
+            background: #f8f9fa;
+            border-radius: 8px;
+            padding: 12px 15px;
+            border-left: 4px solid #bdc3c7;
+            font-size: 0.9rem;
+            transition: all 0.3s;
+        }
+
+        .step-card.active {
+            border-left-color: var(--accent-color);
+            background: #ebf5fb;
+            font-weight: bold;
+        }
+
+        .step-card.completed {
+            border-left-color: var(--success-color);
+            opacity: 0.7;
+        }
+
+        .step-card.completed::after {
+            content: " ✓";
+            color: var(--success-color);
+            font-weight: bold;
+        }
+
+        /* 數據監測儀表板 */
+        .dashboard {
+            background: #2c3e50;
+            color: #00ffcc;
+            padding: 15px;
+            border-radius: 8px;
+            font-family: 'Courier New', Courier, monospace;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            margin-top: auto;
+        }
+
+        .dashboard-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .dash-val {
+            font-size: 1.4rem;
+            font-weight: bold;
+        }
+
+        /* 控制按鈕組 */
+        .controls-panel {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            display: flex;
+            gap: 10px;
+            z-index: 20;
+        }
+
+        .btn {
+            background: var(--accent-color);
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: background 0.2s;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+
+        .btn:hover {
+            background: #2980b9;
+        }
+
+        .btn:disabled {
+            background: #bdc3c7;
+            cursor: not-allowed;
+        }
+
+        .btn-reset {
+            background: #e74c3c;
+        }
+        .btn-reset:hover {
+            background: #c0392b;
+        }
+
+        /* SVG 圖形內部動畫樣式 */
+        .flame-yellow {
+            fill: #ff9800;
+            animation: flicker 0.1s infinite alternate;
+            transform-origin: center bottom;
+        }
+
+        .flame-blue {
+            fill: #00d2ff;
+            animation: flicker 0.08s infinite alternate;
+            transform-origin: center bottom;
+        }
+
+        @keyframes flicker {
+            0% { transform: scale(0.95) skewX(-1deg); }
+            100% { transform: scale(1.05) skewX(1deg); }
+        }
+
+        /* 蒸氣粒子效果 */
+        .steam-container {
+            position: absolute;
+            top: 100px;
+            left: 110px;
+            width: 80px;
+            height: 100px;
+            pointer-events: none;
+            display: none;
+        }
+
+        .steam-particle {
+            position: absolute;
+            bottom: 0;
+            background: rgba(255, 255, 255, 0.6);
+            border-radius: 50%;
+            animation: rise 2s infinite ease-in;
+        }
+
+        @keyframes rise {
+            0% {
+                opacity: 0.8;
+                transform: translateY(0) scale(0.5);
+            }
+            100% {
+                opacity: 0;
+                transform: translateY(-80px) scale(2);
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <h1>🧪 虛擬實驗室：本生燈加熱水實驗</h1>
+        <div id="status-tag" style="background:#34495e; padding:4px 12px; border-radius:12px; font-size:0.85rem;">實驗準備中</div>
+    </header>
+
+    <div class="container">
+        <!-- 左側：工具箱 -->
+        <div class="toolbox">
+            <h2>器材箱</h2>
+            
+            <div class="tool-item" draggable="true" id="tool-mat" data-tool="mat">
+                <div class="tool-icon">
+                    <svg width="40" height="10" viewBox="0 0 100 20">
+                        <rect x="0" y="0" width="100" height="20" fill="#95a5a6" rx="3"/>
+                    </svg>
+                </div>
+                <div class="tool-name">1. 防火墊</div>
+            </div>
+
+            <div class="tool-item" draggable="true" id="tool-tripod" data-tool="tripod">
+                <div class="tool-icon">
+                    <svg width="40" height="40" viewBox="0 0 100 100">
+                        <path d="M10,90 L30,10 L70,10 L90,90 M30,10 L50,90" stroke="#7f8c8d" stroke-width="8" fill="none"/>
+                    </svg>
+                </div>
+                <div class="tool-name">2. 三腳架</div>
+            </div>
+
+            <div class="tool-item" draggable="true" id="tool-gauze" data-tool="gauze">
+                <div class="tool-icon">
+                    <svg width="40" height="20" viewBox="0 0 100 30">
+                        <rect x="5" y="5" width="90" height="20" fill="none" stroke="#7f8c8d" stroke-width="4"/>
+                        <circle cx="50" cy="15" r="8" fill="#bdc3c7"/>
+                    </svg>
+                </div>
+                <div class="tool-name">3. 石綿網</div>
+            </div>
+
+            <div class="tool-item" draggable="true" id="tool-beaker" data-tool="beaker">
+                <div class="tool-icon">
+                    <svg width="35" height="40" viewBox="0 0 80 100">
+                        <path d="M10,10 L10,90 Q10,95 15,95 L65,95 Q70,95 70,90 L70,10" fill="none" stroke="#3498db" stroke-width="5"/>
+                        <rect x="12" y="40" width="56" height="52" fill="#3498db" opacity="0.5"/>
+                    </svg>
+                </div>
+                <div class="tool-name">4. 燒杯(含水)</div>
+            </div>
+
+            <div class="tool-item" draggable="true" id="tool-burner" data-tool="burner">
+                <div class="tool-icon">
+                    <svg width="30" height="40" viewBox="0 0 60 100">
+                        <rect x="10" y="80" width="40" height="15" fill="#34495e"/>
+                        <rect x="25" y="20" width="10" height="60" fill="#7f8c8d"/>
+                        <circle cx="30" cy="65" r="4" fill="#111"/>
+                    </svg>
+                </div>
+                <div class="tool-name">5. 本生燈</div>
+            </div>
+
+            <div class="tool-item" draggable="true" id="tool-thermometer" data-tool="thermometer">
+                <div class="tool-icon">
+                    <svg width="15" height="45" viewBox="0 0 20 100">
+                        <rect x="7" y="10" width="6" height="70" fill="#bdc3c7" rx="3"/>
+                        <circle cx="10" cy="85" r="8" fill="#e74c3c"/>
+                    </svg>
+                </div>
+                <div class="tool-name">6. 溫度計</div>
+            </div>
+        </div>
+
+        <!-- 中間：實驗舞台 -->
+        <div class="lab-stage" id="stage">
+            
+            <div class="controls-panel">
+                <button class="btn" id="btn-match" disabled>🔥 點火 (點燃火柴)</button>
+                <button class="btn" id="btn-air" disabled>🌀 開啟氣孔 (轉為藍焰)</button>
+                <button class="btn btn-reset" id="btn-reset">🔄 重置實驗</button>
+            </div>
+
+            <!-- 水蒸氣動畫容器 -->
+            <div class="steam-container" id="steam">
+                <div class="steam-particle" style="left:10px; width:15px; height:15px; animation-delay:0s;"></div>
+                <div class="steam-particle" style="left:30px; width:20px; height:20px; animation-delay:0.5s;"></div>
+                <div class="steam-particle" style="left:50px; width:12px; height:12px; animation-delay:1s;"></div>
+            </div>
+
+            <!-- 核心道具組裝放置區 -->
+            <div class="setup-container" id="drop-zone">
+                
+                <!-- 1. 防火墊 (Bottom: 0px) -->
+                <div class="slot" id="slot-mat" style="bottom: 0px; left: 50px; width: 200px; height: 15px; display:none;">
+                    <svg width="200" height="15">
+                        <rect x="0" y="0" width="200" height="15" fill="#a6a6a6" rx="4" stroke="#7f8c8d" stroke-width="2"/>
+                    </svg>
+                </div>
+
+                <!-- 2. 本生燈 (Bottom: 15px) -->
+                <div class="slot" id="slot-burner" style="bottom: 15px; left: 120px; width: 60px; height: 120px; display:none;">
+                    <svg width="60" height="120" viewBox="0 0 60 120">
+                        <!-- 火焰 (預設隱藏) -->
+                        <g id="flame-group" style="display:none;">
+                            <!-- 黃焰/安全焰 -->
+                            <path id="flame-yellow" class="flame-yellow" d="M30,5 C20,25 15,35 30,55 C45,35 40,25 30,5 Z" />
+                            <!-- 藍焰/加熱焰 (預設隱藏) -->
+                            <path id="flame-blue" class="flame-blue" d="M30,20 C23,32 20,40 30,55 C40,40 37,32 30,20 Z" style="display:none;" />
+                        </g>
+                        <!-- 本生燈座與管 -->
+                        <rect x="10" y="100" width="40" height="15" fill="#2c3e50" rx="2"/>
+                        <rect x="26" y="55" width="8" height="45" fill="#95a5a6"/>
+                        <!-- 氣孔 -->
+                        <circle id="air-hole" cx="30" cy="85" r="3" fill="#000"/>
+                        <!-- 膠管 -->
+                        <path d="M10,108 C-20,108 -20,120 -40,120" fill="none" stroke="#d35400" stroke-width="6"/>
+                    </svg>
+                </div>
+
+                <!-- 3. 三腳架 (Bottom: 15px) -->
+                <div class="slot" id="slot-tripod" style="bottom: 15px; left: 75px; width: 150px; height: 160px; display:none;">
+                    <svg width="150" height="160" viewBox="0 0 150 160">
+                        <path d="M15,160 L45,10 L105,10 L135,160 M45,10 L75,160" stroke="#4a4a4a" stroke-width="7" fill="none" stroke-linecap="round"/>
+                        <rect x="40" y="5" width="70" height="8" fill="#333" rx="2"/>
+                    </svg>
+                </div>
+
+                <!-- 4. 石綿網 (Bottom: 170px) -->
+                <div class="slot" id="slot-gauze" style="bottom: 170px; left: 80px; width: 140px; height: 12px; display:none;">
+                    <svg width="140" height="12" viewBox="0 0 140 12">
+                        <rect x="0" y="2" width="140" height="8" fill="none" stroke="#555" stroke-width="2"/>
+                        <ellipse cx="70" cy="6" rx="35" ry="4" fill="#d5d8dc"/>
+                    </svg>
+                </div>
+
+                <!-- 5. 燒杯 (Bottom: 178px) -->
+                <div class="slot" id="slot-beaker" style="bottom: 178px; left: 100px; width: 100px; height: 120px; display:none;">
+                    <svg width="100" height="120" viewBox="0 0 100 120">
+                        <!-- 水 -->
+                        <rect id="water" x="8" y="45" width="84" height="68" fill="#3498db" opacity="0.6" rx="2"/>
+                        <!-- 燒杯刻度與外框 -->
+                        <path d="M5,5 L5,112 Q5,118 12,118 L88,118 Q95,118 95,112 L95,5" fill="none" stroke="#ffffff" stroke-width="4"/>
+                        <line x1="15" y1="30" x2="30" y2="30" stroke="#fff" stroke-width="2"/>
+                        <line x1="15" y1="50" x2="35" y2="50" stroke="#fff" stroke-width="2"/>
+                        <line x1="15" y1="70" x2="30" y2="70" stroke="#fff" stroke-width="2"/>
+                        <line x1="15" y1="90" x2="35" y2="90" stroke="#fff" stroke-width="2"/>
+                    </svg>
+                </div>
+
+                <!-- 6. 溫度計 (Bottom: 220px) -->
+                <div class="slot" id="slot-thermometer" style="bottom: 210px; left: 140px; width: 20px; height: 140px; display:none;">
+                    <svg width="20" height="140" viewBox="0 0 20 140">
+                        <rect x="7" y="0" width="6" height="125" fill="#e5e8e8" stroke="#bdc3c7" stroke-width="1" rx="3"/>
+                        <!-- 水銀柱動態高度 -->
+                        <rect id="thermo-mercury" x="8" y="100" width="4" height="25" fill="#e74c3c"/>
+                        <circle cx="10" cy="125" r="7" fill="#e74c3c"/>
+                    </svg>
+                </div>
+
+            </div>
+
+            <div class="lab-table"></div>
+        </div>
+
+        <!-- 右側：步驟引導與儀表板 -->
+        <div class="guide-panel">
+            <h2>實驗步驟指引</h2>
+            
+            <div class="step-card active" id="step-0">1. 將【防火墊】拖拽至桌面。</div>
+            <div class="step-card" id="step-1">2. 將【三腳架】放置於防火墊上。</div>
+            <div class="step-card" id="step-2">3. 將【石綿網】放於三腳架頂端。</div>
+            <div class="step-card" id="step-3">4. 將裝有水的【燒杯】放置於石綿網上。</div>
+            <div class="step-card" id="step-4">5. 將【本生燈】移至三腳架下方。</div>
+            <div class="step-card" id="step-5">6. 點擊「點火」按鈕點燃本生燈（黃色安全焰）。</div>
+            <div class="step-card" id="step-6">7. 點擊「開啟氣孔」調整為藍色加熱焰。</div>
+            <div class="step-card" id="step-7">8. 將【溫度計】插入燒杯中監測水溫變化。</div>
+
+            <!-- 數據監測板 -->
+            <div class="dashboard">
+                <div class="dashboard-row">
+                    <span>當前水溫：</span>
+                    <span class="dash-val" id="temp-display">25.0 °C</span>
+                </div>
+                <div class="dashboard-row">
+                    <span>氣孔狀態：</span>
+                    <span id="air-status" style="color:#e67e22;">關閉 (黃焰)</span>
+                </div>
+                <div class="dashboard-row">
+                    <span>加熱狀態：</span>
+                    <span id="heat-status" style="color:#95a5a6;">未加熱</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- 狀態管理 ---
+        let currentStep = 0;
+        let temperature = 25.0;
+        let isLit = false;
+        let isBlueFlame = false;
+        let isHeating = false;
+        let timer = null;
+
+        // 正確的拖拽順序對應
+        const stepTools = ['mat', 'tripod', 'gauze', 'beaker', 'burner', 'thermometer'];
+
+        // DOM 元素引用
+        const toolItems = document.querySelectorAll('.tool-item');
+        const dropZone = document.getElementById('stage');
+        const btnMatch = document.getElementById('btn-match');
+        const btnAir = document.getElementById('btn-air');
+        const btnReset = document.getElementById('btn-reset');
+        const tempDisplay = document.getElementById('temp-display');
+        const airStatus = document.getElementById('air-status');
+        const heatStatus = document.getElementById('heat-status');
+        const statusTag = document.getElementById('status-tag');
+        const steam = document.getElementById('steam');
+
+        // --- Drag and Drop 事件綁定 ---
+        toolItems.forEach(item => {
+            item.addEventListener('dragstart', handleDragStart);
+        });
+
+        dropZone.addEventListener('dragover', (e) => e.preventDefault());
+        dropZone.addEventListener('drop', handleDrop);
+
+        function handleDragStart(e) {
+            e.dataTransfer.setData('text/plain', e.target.dataset.tool);
+        }
+
+        function handleDrop(e) {
+            e.preventDefault();
+            const toolType = e.dataTransfer.getData('text/plain');
+            
+            // 檢查是否符合當前步驟要求
+            if (currentStep < 5 && toolType === stepTools[currentStep]) {
+                placeTool(toolType);
+                advanceStep();
+            } else if (currentStep === 7 && toolType === 'thermometer') {
+                placeTool('thermometer');
+                advanceStep();
+            } else {
+                alert('請按照正確的實驗步驟順序放置器材！');
+            }
+        }
+
+        // 放置道具並顯示
+        function placeTool(toolType) {
+            const slot = document.getElementById(`slot-${toolType}`);
+            if (slot) {
+                slot.style.display = 'block';
+            }
+            // 禁用已使用的工具卡片
+            const toolCard = document.getElementById(`tool-${toolType}`);
+            if (toolCard) {
+                toolCard.classList.add('disabled');
+                toolCard.setAttribute('draggable', 'false');
+            }
+        }
+
+        // 步驟推進邏輯
+        function advanceStep() {
+            // 更新步驟卡片 UI
+            document.getElementById(`step-${currentStep}`).classList.remove('active');
+            document.getElementById(`step-${currentStep}`).classList.add('completed');
+            
+            currentStep++;
+
+            if (currentStep <= 7) {
+                document.getElementById(`step-${currentStep}`).classList.add('active');
+            }
+
+            // 按鈕權限控制
+            if (currentStep === 5) {
+                btnMatch.disabled = false;
+                statusTag.innerText = "器材組裝完成，準備點火";
+            } else if (currentStep === 6) {
+                btnAir.disabled = false;
+            } else if (currentStep === 8) {
+                statusTag.innerText = "正在加熱水中...";
+                startHeating();
+            }
+        }
+
+        // --- 點火與氣孔按鈕控制 ---
+        btnMatch.addEventListener('click', () => {
+            if (currentStep === 5) {
+                document.getElementById('flame-group').style.display = 'block';
+                document.getElementById('flame-yellow').style.display = 'block';
+                isLit = true;
+                btnMatch.disabled = true;
+                advanceStep();
+            }
+        });
+
+        btnAir.addEventListener('click', () => {
+            if (currentStep === 6 && isLit) {
+                document.getElementById('flame-blue').style.display = 'block';
+                document.getElementById('air-hole').setAttribute('fill', '#fff'); // 氣孔打開示意
+                airStatus.innerText = "開啟 (藍焰)";
+                airStatus.style.color = "#00d2ff";
+                isBlueFlame = true;
+                btnAir.disabled = true;
+                advanceStep();
+            }
+        });
+
+        // --- 水溫加熱與動畫循環 ---
+        function startHeating() {
+            isHeating = true;
+            heatStatus.innerText = "快速加熱中";
+            heatStatus.style.color = "#e74c3c";
+
+            timer = setInterval(() => {
+                if (temperature < 100.0) {
+                    // 藍焰加熱快，黃焰加熱慢（本例使用藍焰）
+                    temperature += 0.8;
+                    if (temperature > 100.0) temperature = 100.0;
+                    
+                    updateUI();
+                } else {
+                    clearInterval(timer);
+                    heatStatus.innerText = "沸騰中 (100°C)";
+                    statusTag.innerText = "水已沸騰！實驗成功！";
+                }
+            }, 200);
+        }
+
+        function updateUI() {
+            // 更新溫度數字
+            tempDisplay.innerText = temperature.toFixed(1) + " °C";
+
+            // 更新溫度計水銀柱 (100度時高度伸長)
+            const mercury = document.getElementById('thermo-mercury');
+            if (mercury) {
+                const height = 25 + (temperature - 25) * 0.9; 
+                const y = 125 - height;
+                mercury.setAttribute('height', height);
+                mercury.setAttribute('y', y);
+            }
+
+            // 達到 70 度以上開始出現水蒸氣
+            if (temperature > 70) {
+                steam.style.display = 'block';
+            }
+        }
+
+        // --- 重置實驗 ---
+        btnReset.addEventListener('click', () => {
+            clearInterval(timer);
+            currentStep = 0;
+            temperature = 25.0;
+            isLit = false;
+            isBlueFlame = false;
+            isHeating = false;
+
+            // 隱藏所有舞台 Slot
+            document.querySelectorAll('.slot').forEach(slot => slot.style.display = 'none');
+            document.getElementById('flame-group').style.display = 'none';
+            document.getElementById('flame-blue').style.display = 'none';
+            document.getElementById('air-hole').setAttribute('fill', '#000');
+            steam.style.display = 'none';
+
+            // 重置工具箱狀態
+            toolItems.forEach(item => {
+                item.classList.remove('disabled');
+                item.setAttribute('draggable', 'true');
+            });
+
+            // 重置步驟 UI
+            document.querySelectorAll('.step-card').forEach((card, idx) => {
+                card.classList.remove('active', 'completed');
+                if (idx === 0) card.classList.add('active');
+            });
+
+            // 重置儀表板與按鈕
+            tempDisplay.innerText = "25.0 °C";
+            airStatus.innerText = "關閉 (黃焰)";
+            airStatus.style.color = "#e67e22";
+            heatStatus.innerText = "未加熱";
+            heatStatus.style.color = "#95a5a6";
+            statusTag.innerText = "實驗準備中";
+
+            btnMatch.disabled = true;
+            btnAir.disabled = true;
+
+            // 重置溫度計 SVG 位置
+            const mercury = document.getElementById('thermo-mercury');
+            if(mercury) {
+                mercury.setAttribute('height', 25);
+                mercury.setAttribute('y', 100);
+            }
+        });
+    </script>
 </body>
 </html>
